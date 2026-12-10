@@ -6,6 +6,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) and [Sem
 
 ---
 
+## [2.3.7] — 2026-12-10 (hosted bridge)
+
+### Fixed
+- `GET /mcp` and `GET /mcp-gpt` with `Accept: text/event-stream` now answer `405` with `Allow: POST`. That request is how a Streamable HTTP client asks for the optional server-to-client stream, which this server does not offer. It used to get `200` with the discovery JSON, which SDK clients read as a stream that opened and closed, so one connected client reconnected about once a second (roughly 83,000 function invocations a day in the request logs of 2026-12-10). A `GET` without that `Accept` header still returns the discovery JSON.
+
+### Added
+- One log line per stream request (`method: "GET-stream"`, endpoint and user agent, never the token), so the calling client can be identified.
+
+### Validation
+- `tests/mcp-stream-get.test.ts` covers the 405, the `Allow` header, the log line and that the token check still runs first. Tests do not establish production behaviour; the request rate on the deployment is the check that matters.
+
+---
+
 ## [2.3.6] — 2026-11-11 (hosted bridge; consolidates PR #8 and PR #9)
 
 ### Fixed

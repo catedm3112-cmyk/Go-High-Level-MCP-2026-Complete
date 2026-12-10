@@ -12,7 +12,7 @@ const SUPPORTED_PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "
 function negotiateProtocolVersion(requested) {
   return SUPPORTED_PROTOCOL_VERSIONS.includes(requested) ? requested : SUPPORTED_PROTOCOL_VERSIONS[0];
 }
-const SERVER_INFO = { name: "ghl-mcp-server", version: "2.3.6" };
+const SERVER_INFO = { name: "ghl-mcp-server", version: "2.3.7" };
 const {
   authorizeRequest,
   isReadOnlyTool,
@@ -335,8 +335,29 @@ async function handleHealth(req, res) {
   });
 }
 
-// /mcp — Streamable HTTP (GET=discovery, POST=JSON-RPC)
+// A Streamable HTTP client opens the optional server-to-client stream with
+// `GET <endpoint>` + `Accept: text/event-stream`. This server never pushes messages, so
+// there is no stream to offer, and the spec's answer for that is 405. Answering 200 with
+// the discovery JSON (the pre-2.3.7 behaviour) reads as "stream opened, then closed":
+// SDK clients reconnect about a second later, indefinitely, one invocation each time.
+function wantsEventStream(req) {
+  return req.method === "GET" &&
+    String(req.headers?.accept || "").toLowerCase().includes("text/event-stream");
+}
+
+function rejectEventStream(endpoint, req, res) {
+  logCall(endpoint, req, { method: "GET-stream" });
+  res.setHeader("Allow", "POST");
+  res.status(405).json(rpc(null, null, {
+    code: -32000,
+    message: "Method not allowed: this server offers no SSE stream; send JSON-RPC with POST",
+  }));
+}
+
+// /mcp — Streamable HTTP (GET=discovery or 405 for a stream request, POST=JSON-RPC)
 async function handleMcp(req, res) {
+  if (wantsEventStream(req)) return rejectEventStream("/mcp", req, res);
+
   if (req.method === "GET") {
     try {
       const registry = await getRegistry();
@@ -467,6 +488,8 @@ function sanitizeSchemaForGPT(schema) {
 
 // /mcp-gpt — ChatGPT-compatible endpoint (128 curated tools, schema-sanitized)
 async function handleMcpGpt(req, res) {
+  if (wantsEventStream(req)) return rejectEventStream("/mcp-gpt", req, res);
+
   if (req.method === "GET") {
     try {
       const registry = await getRegistry();
