@@ -6,6 +6,26 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) and [Sem
 
 ---
 
+## [2.4.0] — 2026-12-28 (hosted bridge)
+
+### Added
+- Public Workflows API tools (`src/tools/workflow-api-tools.ts`). GoHighLevel moved its Workflows API into Labs on 2026-12-18, so a Private Integration key can now do more than list workflows. New tools: `ghl_get_workflow_step_types`, `ghl_list_workflows_search`, `check_workflow_definition` (validates, saves nothing), `ghl_create_workflow_from_definition` (always creates a draft), `ghl_update_workflow_definition` (refuses a definition without the `version` that was read), `ghl_get_workflow_log_stats`.
+
+### Changed
+- `ghl_get_workflow`, `ghl_update_workflow_status` and `ghl_get_workflow_executions` used to answer "not available" without sending a request. They now call the public Workflows API (definition, publish / draft, execution logs).
+- `ghl_delete_workflow` and `ghl_publish_workflow` call the public Workflows API when the server holds only a Private Integration key. The other builder tools (`ghl_create_workflow`, `ghl_get_workflow_full`, `ghl_update_workflow_actions`, `ghl_clone_workflow`) still need the internal API and now name the public tool to use instead.
+- A sub-account without the Labs switch gets a message that says where to turn it on (Settings → Labs → "Workflows API & MCP"), and a 401 names the workflow permission the key lacks.
+
+### Notes
+- Each sub-account needs the Labs switch on and the workflow scopes on its Private Integration. Neither can be done through the API.
+- GoHighLevel's API reference asks for `Version: v4` and its support guide for `v3`. The tools send `v4` and retry once with `v3` if the answer is a version error. `GHL_WORKFLOWS_API_VERSION` pins one.
+- `/mcp-gpt` keeps its 128 tools. `ghl_get_workflow` and `ghl_update_workflow_status` are already in that list; the other workflow tools here are on `/mcp` only.
+
+### Validation
+- `tests/tools/workflow-api-tools.test.ts` covers the request each tool sends, the version fallback, the Labs and permission messages, and the guards that send nothing. Tests do not establish production behaviour: no call against a live sub-account had been made when this was written.
+
+---
+
 ## [2.3.7] — 2026-12-10 (hosted bridge)
 
 ### Fixed

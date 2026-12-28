@@ -51,6 +51,20 @@ export interface LocationBoundClient {
   getConfig(): { accessToken?: string; locationId?: string };
 }
 
+/** The public Workflows API tools (WorkflowApiTools), as far as this class needs them. */
+export interface PublicWorkflowApi {
+  execute(name: string, params: Record<string, unknown>): Promise<unknown>;
+}
+
+/** Builder tools the public Workflows API can serve directly, and the tool to use for the rest. */
+const PUBLIC_API_DIRECT = new Set(['ghl_delete_workflow', 'ghl_publish_workflow']);
+const PUBLIC_API_INSTEAD: Record<string, string> = {
+  ghl_create_workflow: 'ghl_create_workflow_from_definition',
+  ghl_get_workflow_full: 'ghl_get_workflow',
+  ghl_update_workflow_actions: 'ghl_update_workflow_definition',
+  ghl_clone_workflow: 'ghl_get_workflow, then ghl_create_workflow_from_definition',
+};
+
 export class WorkflowBuilderTools {
   private client: WorkflowBuilderClient | null = null;
   private clientKey = '';
@@ -63,7 +77,11 @@ export class WorkflowBuilderTools {
    *   writes — went to the default sub-account no matter which `locationId` was asked for.
    *   Omit it only for single-location stdio use (falls back to env).
    */
-  constructor(private readonly ghlClient?: LocationBoundClient) {
+  constructor(
+    private readonly ghlClient?: LocationBoundClient,
+    /** Public Workflows API tools: used for delete and publish when only a key is available. */
+    private readonly publicApi?: PublicWorkflowApi
+  ) {
     this.resolveClient();
   }
 
@@ -332,6 +350,22 @@ export class WorkflowBuilderTools {
     // endpoint: GET /workflows/ (the list). Reading one workflow, create, update, publish, clone
     // and delete exist only on the internal API, which needs a logged-in user's token — the
     // public API answers them with "404 Cannot GET/POST/DELETE /workflows/...". Say so up front.
+    // Since 2026-12 the public Workflows API covers delete and publish with a key, so those two
+    // are handed to it. The rest use a different input shape there and are pointed to by name.
+    if (this.client?.isPublicApiMode() && this.publicApi && PUBLIC_API_DIRECT.has(name)) {
+      try {
+        return success(await this.publicApi.execute(name, params));
+      } catch (err: any) {
+        return error(`Error executing ${name}: ${err.message}`);
+      }
+    }
+    if (this.client?.isPublicApiMode() && this.publicApi && PUBLIC_API_INSTEAD[name]) {
+      return error(
+        `${name} is not available on this server: it uses GoHighLevel's internal API (needs a logged-in user token), ` +
+        `and this server holds Private Integration keys only. Use ${PUBLIC_API_INSTEAD[name]} instead, which works ` +
+        `with a key through the public Workflows API. Nothing was sent to GoHighLevel.`
+      );
+    }
     if (this.client?.isPublicApiMode() && name !== 'ghl_list_workflows_full') {
       return error(
         `${name} is not available on this server: GoHighLevel only exposes it on its internal API ` +

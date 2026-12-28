@@ -51,6 +51,7 @@ import { TriggersTools } from './tools/triggers-tools.js';
 import { UsersTools } from './tools/users-tools.js';
 import { WebhooksTools } from './tools/webhooks-tools.js';
 import { WorkflowBuilderTools } from './tools/workflow-builder-tools.js';
+import { WorkflowApiTools } from './tools/workflow-api-tools.js';
 import { PhoneSystemTools } from './tools/phone-system-tools.js';
 import { VoiceAITools } from './tools/voice-ai-tools.js';
 import { ProposalsTools } from './tools/proposals-tools.js';
@@ -255,8 +256,14 @@ export class ToolRegistry {
     this.addModule('workflowInsights', workflowInsightsTools, 'getToolDefinitions', 'handleToolCall');
     this.addModule('agentWorkspace', agentWorkspaceTools, 'getToolDefinitions', 'handleToolCall');
 
-    // Workflow Builder — internal API with Firebase auth (no GHL API client dependency)
-    const workflowBuilderTools = new WorkflowBuilderTools(ghl);
+    // Public Workflows API (Labs, 2026-12): registered after `workflows` so its ghl_get_workflow,
+    // ghl_update_workflow_status and ghl_get_workflow_executions replace the "not available" ones.
+    const workflowApiTools = new WorkflowApiTools(ghl);
+    this.addModule('workflowApi', workflowApiTools, 'getTools', 'executeWorkflowApiTool');
+
+    // Workflow Builder — internal API with Firebase auth (no GHL API client dependency).
+    // With a Private Integration key only, it hands delete and publish to the public API tools.
+    const workflowBuilderTools = new WorkflowBuilderTools(ghl, workflowApiTools);
     this.addModule('workflowBuilder', workflowBuilderTools, 'getTools', 'executeWorkflowBuilderTool');
   }
 
