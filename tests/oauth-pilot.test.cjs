@@ -18,7 +18,7 @@ function token(overrides={},headerOverrides={}){
   const data=header+"."+payload;
   return data+"."+sign("sha256",Buffer.from(data),{key:privateKey,dsaEncoding:"ieee-p1363"}).toString("base64url");
 }
-test("disabled without explicit config",()=>{assert.equal(config({}),null);assert.equal(config({...env,MCP_OAUTH_CLIENTS:"{}"}),null);assert.equal(config({...env,MCP_OAUTH_RESOURCE:"http://bridge.example.test/mcp-oauth"}),null)});
+test("disabled without explicit config",()=>{assert.equal(config({}),null);assert.deepEqual(config({...env,MCP_OAUTH_CLIENTS:"{}"}).clients,{});assert.equal(config({...env,MCP_OAUTH_RESOURCE:"http://bridge.example.test/mcp-oauth"}),null)});
 test("metadata uses fixed HTTPS resource and provider",()=>{assert.equal(resourceMetadata(cfg).resource,resource);assert.deepEqual(resourceMetadata(cfg).authorization_servers,[issuer])});
 test("valid dedicated OAuth JWT accepted",async()=>assert.deepEqual(await validate(token(),cfg,{fetcher,now}),{locations:locs}));
 for(const [name,overrides] of Object.entries({generic:{aud:"authenticated"},wrong_resource:{aud:"https://other.example.test/mcp-oauth"},wrong_owner:{sub:"other"},wrong_client:{client_id:"other"},session:{client_id:undefined},expired:{exp:now},anonymous:{is_anonymous:true},future:{nbf:now+1},wrong_issuer:{iss:"https://evil.example.test/auth/v1"},wrong_role:{role:"service_role"}})){
