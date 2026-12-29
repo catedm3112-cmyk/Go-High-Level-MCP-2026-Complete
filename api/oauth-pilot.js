@@ -45,8 +45,8 @@ async function validate(token, cfg, {fetcher = fetch, now = Math.floor(Date.now(
         header.crit || header.jku || header.jwk || header.x5u) return null;
     // Never accept a general Supabase session token or a token issued for another MCP resource.
     const aud = typeof claims.aud === "string" ? [claims.aud] : claims.aud;
-    if (claims.iss !== cfg.issuer || !Array.isArray(aud) || !aud.includes(cfg.resource) ||
-        claims.sub !== cfg.owner || claims.role !== "authenticated" || claims.is_anonymous !== false ||
+    if (claims.iss !== cfg.issuer || !Array.isArray(aud) || (aud.length !== 1 || aud[0] !== cfg.resource) ||
+        claims.sub !== cfg.owner || claims.role !== "mcp_highlevel_pilot" || claims.is_anonymous !== false ||
         !Number.isFinite(claims.exp) || claims.exp <= now || !Number.isFinite(claims.iat) ||
         claims.iat > now + 30 || (claims.nbf !== undefined && (!Number.isFinite(claims.nbf) || claims.nbf > now)) ||
         typeof claims.client_id !== "string" || !Object.hasOwn(cfg.clients, claims.client_id)) return null;
