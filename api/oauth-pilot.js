@@ -16,7 +16,7 @@ function config(env = process.env) {
     const clients = JSON.parse(env.MCP_OAUTH_CLIENTS || "{}");
     if (!clients || typeof clients !== "object" || Array.isArray(clients)) return null;
     const entries = Object.entries(clients);
-    if (!entries.length || entries.some(([id, locations]) => !uuid.test(id) ||
+    if (entries.some(([id, locations]) => !uuid.test(id) ||
         !Array.isArray(locations) || !locations.length || locations.some(id => typeof id !== "string" || !locationId.test(id)))) return null;
     return { issuer: issuer.href, resource: resource.href, owner: env.MCP_OAUTH_OWNER_ID, clients };
   } catch { return null; }
