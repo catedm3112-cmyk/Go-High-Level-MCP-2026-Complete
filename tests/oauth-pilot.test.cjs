@@ -14,14 +14,14 @@ const now=1700000000;
 const enc=v=>Buffer.from(JSON.stringify(v)).toString("base64url");
 function token(overrides={},headerOverrides={}){
   const header=enc({alg:"ES256",kid:"key1",...headerOverrides});
-  const payload=enc({iss:issuer,aud:resource,sub:owner,client_id:client,role:"authenticated",is_anonymous:false,iat:now-1,exp:now+60,...overrides});
+  const payload=enc({iss:issuer,aud:resource,sub:owner,client_id:client,role:"mcp_highlevel_pilot",is_anonymous:false,iat:now-1,exp:now+60,...overrides});
   const data=header+"."+payload;
   return data+"."+sign("sha256",Buffer.from(data),{key:privateKey,dsaEncoding:"ieee-p1363"}).toString("base64url");
 }
 test("disabled without explicit config",()=>{assert.equal(config({}),null);assert.deepEqual(config({...env,MCP_OAUTH_CLIENTS:"{}"}).clients,{});assert.equal(config({...env,MCP_OAUTH_RESOURCE:"http://bridge.example.test/mcp-oauth"}),null)});
 test("metadata uses fixed HTTPS resource and provider",()=>{assert.equal(resourceMetadata(cfg).resource,resource);assert.deepEqual(resourceMetadata(cfg).authorization_servers,[issuer])});
 test("valid dedicated OAuth JWT accepted",async()=>assert.deepEqual(await validate(token(),cfg,{fetcher,now}),{locations:locs}));
-for(const [name,overrides] of Object.entries({generic:{aud:"authenticated"},wrong_resource:{aud:"https://other.example.test/mcp-oauth"},wrong_owner:{sub:"other"},wrong_client:{client_id:"other"},session:{client_id:undefined},expired:{exp:now},anonymous:{is_anonymous:true},future:{nbf:now+1},wrong_issuer:{iss:"https://evil.example.test/auth/v1"},wrong_role:{role:"service_role"}})){
+for(const [name,overrides] of Object.entries({generic:{aud:"authenticated"},wrong_resource:{aud:"https://other.example.test/mcp-oauth"},wrong_owner:{sub:"other"},wrong_client:{client_id:"other"},session:{client_id:undefined},expired:{exp:now},anonymous:{is_anonymous:true},future:{nbf:now+1},wrong_issuer:{iss:"https://evil.example.test/auth/v1"},wrong_role:{role:"service_role"}, ordinary_user_role:{role:"authenticated"}, additional_audience:{aud:[resource,"authenticated"]}})){
  test("reject "+name,async()=>assert.equal(await validate(token(overrides),cfg,{fetcher,now}),null));
 }
 test("reject none and bad signature",async()=>{assert.equal(await validate(token({}, {alg:"none"}),cfg,{fetcher,now}),null);const bits=token().split(".");bits[2]=Buffer.alloc(64).toString("base64url");assert.equal(await validate(bits.join("."),cfg,{fetcher,now}),null)});
