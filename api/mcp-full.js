@@ -551,6 +551,11 @@ module.exports = async (req, res) => {
 
   if (url === "/" || url === "/health") return handleHealth(req, res);
 
+  // OAuth is isolated; do not change any existing static-token route.
+  const pathname = String(url).split("?")[0];
+  if (pathname === "/mcp-oauth" || pathname === "/.well-known/oauth-protected-resource/mcp-oauth")
+    return require("./oauth-pilot.js").handle(req,res,pathname,processMessage);
+
   const auth = authorizeRequest(req);
   if (!auth.ok) return rejectUnauthorized(res, auth);
   req.mcpScope = auth.scope;
